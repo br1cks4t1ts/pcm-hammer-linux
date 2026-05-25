@@ -54,14 +54,21 @@ dotnet publish UI/Linux/PcmCli/PcmCli.csproj  -c Release -r linux-x64 --self-con
 dotnet publish UI/Linux/PcmTui/PcmTui.csproj  -c Release -r linux-x64 --self-contained true -p:PublishSingleFile=true
 ```
 
-### Kernel file (required for read/write)
+### Kernel files (required for read/write)
 
-Download the appropriate kernel binary from the [PcmHammer Kernels directory](https://github.com/PcmHammer/PcmHammer/tree/develop/Kernels) and place it in the same directory as the `pcm-cli` binary.
+Kernel binaries are included in the release and in the `Kernels/` directory of this repo. Place the appropriate file in the same directory as `pcm-cli`.
 
 | PCM | Kernel file |
 |-----|-------------|
-| P01 | `Kernel-P01.bin` |
-| P59 | `Kernel-P59.bin` |
+| P01 / P59 | `Kernel-P01.bin` |
+| P04 | `Kernel-P04.bin` |
+| P05 | `Kernel-P05.bin` |
+| P08 | `Kernel-P08.bin` |
+| P10 | `Kernel-P10.bin` |
+| P11 | `Kernel-P11.bin` |
+| P12 | `Kernel-P12.bin` |
+
+Kernels are sourced from [PcmHammer](https://github.com/PcmHammer/PcmHammer) and compiled for the PowerPC processors used in these GM PCMs.
 
 ---
 
