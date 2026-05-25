@@ -1,14 +1,14 @@
 ## Overview
 
-PCM Hammer Linux is a Linux port of [PcmHammer](https://github.com/PcmHammer/PcmHammer), providing a native command-line interface for reading, writing, and data logging with General Motors P01 and P59 Powertrain Control Modules (PCMs).
+PCM Hammer Linux is a Linux port of [PcmHammer](https://github.com/PcmHammer/PcmHammer), providing a native command-line interface and interactive TUI for reading, writing, live data logging, and real-time tuning of General Motors P01 and P59 Powertrain Control Modules (PCMs).
 
 ```
-+---------+--------+-------+-------+
-|PCM Type | Logging| Read  | Write |
-+---------+--------+-------+-------+
-|P01      | Yes    | Yes   | Yes   |
-|P59      | Yes    | Yes   | Yes   |
-+---------+--------+-------+-------+
++---------+--------+-------+-------+--------+
+|PCM Type | Logging| Read  | Write | TUI    |
++---------+--------+-------+-------+--------+
+|P01      | Yes    | Yes   | Yes   | Yes    |
+|P59      | Yes    | Yes   | Yes   | Yes    |
++---------+--------+-------+-------+--------+
 ```
 
 Tested on: 2000 Chevrolet Corvette (P01, OSID 12593358)
@@ -23,16 +23,15 @@ Recommended:
 
 ## Installation
 
-### Prerequisites
+### Download binary release
+
+Pre-built self-contained binaries for Linux x64 are available on the [Releases](../../releases) page. No .NET install required.
 
 ```bash
-# Arch Linux
-sudo pacman -S dotnet-sdk
+# Download and make executable
+chmod +x pcm-cli pcm-tui
 
-# Ubuntu/Debian
-sudo apt install dotnet-sdk-10.0
-
-# Serial port access
+# Grant serial port access (if needed)
 sudo usermod -aG dialout $USER
 # Log out and back in for this to take effect
 ```
@@ -40,17 +39,63 @@ sudo usermod -aG dialout $USER
 ### Build from source
 
 ```bash
+# Prerequisites (one of):
+sudo pacman -S dotnet-sdk          # Arch Linux
+sudo apt install dotnet-sdk-10.0   # Ubuntu/Debian
+
 git clone https://github.com/br1cks4t1ts/pcm-hammer-linux
-cd pcm-hammer-linux/Apps/UI/Linux/PcmCli
-dotnet publish -c Release -r linux-x64 --self-contained true -p:PublishSingleFile=true
-# Binary: bin/Release/net10.0/linux-x64/publish/pcm-cli
+cd pcm-hammer-linux/Apps
+
+# Build everything
+dotnet build PcmApps.sln
+
+# Publish self-contained binaries
+dotnet publish UI/Linux/PcmCli/PcmCli.csproj  -c Release -r linux-x64 --self-contained true -p:PublishSingleFile=true
+dotnet publish UI/Linux/PcmTui/PcmTui.csproj  -c Release -r linux-x64 --self-contained true -p:PublishSingleFile=true
 ```
 
 ### Kernel file (required for read/write)
 
 Download `Kernel-P01.bin` from the latest [PcmHammer release](https://github.com/PcmHammer/PcmHammer/releases) and place it in the same directory as the `pcm-cli` binary.
 
-## Usage
+---
+
+## pcm-tui — Interactive TUI
+
+`pcm-tui` is a full-screen terminal UI that shows live sensor data on the left and editable tune tables on the right.
+
+```
+┌ PCM Hammer Linux ───────────────────────────────────────────────────────────┐
+│┌ Live Data ──────────┐┌ Tune Tables ────────────────────────────────────────┐│
+││ Engine Speed  850rpm ││ [VE Table]  Spark Advance  AFR Target               ││
+││ Throttle Pos    0.0% ││          400    800   1200   1600   2000   2400      ││
+││ MAP Sensor    35 kPa ││   10     25.0   28.0   30.0   32.0   33.0   34.0    ││
+││ MAF Sensor   4.2 g/s ││   20     35.0   40.0   44.0   47.0   50.0   52.0    ││
+││ IAT Sensor      25°C ││   30     48.0   54.0  [59.0]  63.0   66.0   68.0    ││
+│└─────────────────────┘│  ↑↓←→ navigate   Enter edit   Tab next table        ││
+│ ● /dev/ttyUSB0  12.4 Hz   F1 Help   Q Quit                                  │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Usage
+
+```bash
+pcm-tui --port /dev/ttyUSB0   # real OBDLink SX
+pcm-tui --mock                # simulated PCM for testing
+```
+
+### Controls
+
+| Key | Action |
+|-----|--------|
+| Arrow keys | Navigate tune table cells |
+| Enter | Edit selected cell value |
+| Tab | Switch between VE / Spark / AFR tables |
+| Q | Quit |
+
+---
+
+## pcm-cli — Command-line interface
 
 ```
 pcm-cli <command> [options]
@@ -73,11 +118,11 @@ Options:
 ### Examples
 
 ```bash
-# Live data logging (18 default LS1 parameters streamed as CSV)
-pcm-cli log --port /dev/ttyUSB0
+# Interactive TUI with live data + tune tables
+pcm-tui --port /dev/ttyUSB0
 
-# Log with a custom profile
-pcm-cli log --port /dev/ttyUSB0 --profile my-profile.xml
+# Live data logging streamed as CSV
+pcm-cli log --port /dev/ttyUSB0
 
 # Read full PCM flash to file (always do this before writing)
 pcm-cli read --port /dev/ttyUSB0 --output stock-backup.bin
@@ -86,8 +131,8 @@ pcm-cli read --port /dev/ttyUSB0 --output stock-backup.bin
 pcm-cli write --port /dev/ttyUSB0 --input modified.bin --confirm
 
 # Test without hardware
+pcm-tui --mock
 pcm-cli log --mock
-pcm-cli read --mock --output test.bin
 ```
 
 ## Default log parameters
@@ -115,32 +160,51 @@ When no `--profile` is specified, the following parameters are logged:
 | Fueling Mode | Raw |
 | Injector PWM Left Bank Average | ms |
 
-## Building
-
-```bash
-cd Apps
-dotnet build PcmApps.sln
-```
-
 ## Project structure
 
 ```
 Apps/
-  PcmLibrary/       Core protocol library (verbatim from upstream PcmHammer)
-  PcmLinuxApi/      Linux platform layer (analogous to PcmLibraryWindowsApi)
-    Devices/        LinuxDeviceFactory
-    Ports/          LinuxSerialPort
+  PcmLibrary/         Core protocol library (verbatim from upstream PcmHammer)
+  PcmLinuxApi/        Linux platform layer (analogous to PcmLibraryWindowsApi)
+    Devices/          LinuxDeviceFactory
+    Ports/            LinuxSerialPort
   UI/
     Linux/
-      PcmCli/       Command-line interface
+      PcmCli/         Command-line interface (log, read, write)
+      PcmTui/         Interactive terminal UI (live data + tune tables)
 ```
 
 `PcmLibrary` is included verbatim from upstream [PcmHammer](https://github.com/PcmHammer/PcmHammer) and is not modified.
 
+## Credits
+
+This project is a Linux port built on top of [PcmHammer](https://github.com/PcmHammer/PcmHammer) — all protocol and kernel work is theirs.
+
+**PcmHammer contributors:**
+
+| GitHub | Role |
+|--------|------|
+| [LegacyNsfw](https://github.com/LegacyNsfw) | Primary author, protocol & kernel |
+| [antuspcm](https://github.com/antuspcm) | Contributor |
+| [Gampyg28](https://github.com/Gampyg28) | Contributor |
+| [crowbarmaster](https://github.com/crowbarmaster) | Contributor |
+| [Loud160](https://github.com/Loud160) | Contributor |
+| [Tazzi3](https://github.com/Tazzi3) | Contributor |
+| [ddub07](https://github.com/ddub07) | Contributor |
+| [dzidaV8](https://github.com/dzidaV8) | Contributor |
+| [patrickmcquay](https://github.com/patrickmcquay) | Contributor |
+| [joukoy](https://github.com/joukoy) | Contributor, UniversalPatcher |
+| [turbo-v6](https://github.com/turbo-v6) | Contributor |
+| [Eagle5x](https://github.com/Eagle5x) | Contributor |
+| [zack4200](https://github.com/zack4200) | Contributor |
+| [anthonysymons](https://github.com/anthonysymons) | Contributor |
+
+**Linux port:** [br1cks4t1ts](https://github.com/br1cks4t1ts)
+
+**Protocol library copyright:** 2018–2024 PcmHacking.Net
+
 ## Links
 
-[PcmHammer (upstream)](https://github.com/PcmHammer/PcmHammer)
-
-[Universal Patcher](https://universalpatcher.net/)
-
-[pcmhacking.net forums](https://pcmhacking.net/forums/viewforum.php?f=42)
+- [PcmHammer (upstream)](https://github.com/PcmHammer/PcmHammer)
+- [Universal Patcher](https://github.com/joukoy/UniversalPatcher)
+- [pcmhacking.net forums](https://pcmhacking.net/forums/viewforum.php?f=42)
