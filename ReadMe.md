@@ -56,7 +56,12 @@ dotnet publish UI/Linux/PcmTui/PcmTui.csproj  -c Release -r linux-x64 --self-con
 
 ### Kernel file (required for read/write)
 
-Download `Kernel-P01.bin` from the latest [PcmHammer release](https://github.com/PcmHammer/PcmHammer/releases) and place it in the same directory as the `pcm-cli` binary.
+Download the appropriate kernel binary from the [PcmHammer Kernels directory](https://github.com/PcmHammer/PcmHammer/tree/develop/Kernels) and place it in the same directory as the `pcm-cli` binary.
+
+| PCM | Kernel file |
+|-----|-------------|
+| P01 | `Kernel-P01.bin` |
+| P59 | `Kernel-P59.bin` |
 
 ---
 
